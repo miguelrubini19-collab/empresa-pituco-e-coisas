@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pituco e Coisas</title>
+<style>
+  * { box-sizing: border-box; font-family: Arial, sans-serif; }
+  body { margin: 0; background: #f2f2f2; }
+  #app { display: none; min-height: 100vh; }
+  #menu { background: #000; padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; position: sticky; top: 0; }
+  #menu h2 { color: gold; margin: 0 10px 0 0; align-self: center; }
+  #menu button { background: #222; color: #fff; border: 2px solid #444; border-radius: 10px; padding: 12px 14px; font-size: 15px; cursor: pointer; }
+  #menu button:hover { background: #444; }
+  #conteudo { padding: 18px; }
+  .tela { display: none; }
+  .tela.ativa { display: block; }
+  .caixa { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 6px #0002; }
+  input, select { padding: 8px; margin: 4px 0; font-size: 15px; max-width: 100%; }
+  .botao { background: #000; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; font-size: 15px; }
+  .botao2 { background: #e6a800; color: #000; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; font-size: 15px; }
+  .perigo { background: #b00020; }
+  .admin { display: none; }
+  #login { max-width: 320px; margin: 40px auto; text-align: center; }
+  #login h2 { color: #e6a800; }
+  #roleta { font-size: 28px; font-weight: bold; text-align: center; padding: 20px; background: #fff8dc; border-radius: 12px; min-height: 80px; }
+</style>
+</head>
+<body>
+
+<div id="login" class="caixa">
+  <h2>Pituco e Coisas</h2>
+
+  <div id="blocoEntrar">
+    <h3>Entrar</h3>
+    <input id="usuario" placeholder="Usuário"><br>
+    <input id="senha" type="password" placeholder="Senha"><br>
+    <button class="botao" onclick="entrar()">Entrar</button>
+    <p id="erroLogin" style="color:red"></p>
+    <hr>
+    <p>Ainda não tem conta?</p>
+    <button class="botao2" onclick="mostrarCadastro(true)">Criar minha conta</button>
+  </div>
+
+  <div id="blocoCadastro" style="display:none">
+    <h3>Criar minha conta</h3>
+    <p>Escolha seu nome e sua senha. Você começa com 10.000 Pitucos!</p>
+    <input id="cadUsuario" placeholder="Escolha seu nome"><br>
+    <input id="cadSenha" type="password" placeholder="Escolha sua senha"><br>
+    <input id="cadSenha2" type="password" placeholder="Repita a senha"><br>
+    <button class="botao" onclick="cadastrar()">Criar conta</button>
+    <p id="erroCad" style="color:red"></p>
+    <button class="botao2" onclick="mostrarCadastro(false)">Voltar</button>
+  </div>
+
+  <div id="blocoSenhaMiguel" style="display:none">
+    <h3>Escolha sua senha, Miguel</h3>
+    <p>Essa vai ser a sua senha daqui pra frente.</p>
+    <input id="miguelSenha" type="password" placeholder="Nova senha"><br>
+    <input id="miguelSenha2" type="password" placeholder="Repita a senha"><br>
+    <button class="botao" onclick="salvarSenhaMiguel()">Salvar senha</button>
+    <p id="erroMiguel" style="color:red"></p>
+  </div>
+</div>
+
+<div id="app">
+  <div id="menu">
+    <h2>Pituco e Coisas</h2>
+    <button onclick="mostrar('config')" title="Configurações" style="width:30px;height:30px;padding:0;border-radius:50%;font-size:16px;order:99;margin-left:auto;background:#333;">⚙</button>
+    <button onclick="mostrar('salario')">Salário</button>
+    <button onclick="mostrar('dinheiro')">Dinheiro</button>
+    <button onclick="mostrar('loja')">Loja</button>
+    <button onclick="mostrar('bitcoin')">Bitcoin</button>
+    <button onclick="mostrar('jogos')">Jogos</button>
+    <button onclick="mostrar('sorteio')">Sorteio</button>
+  </div>
+
+  <div id="conteudo">
+
+    <div id="config" class="tela">
+      <h1>Configurações</h1>
+      <div class="caixa">
+        <h3>Mudar minha senha</h3>
+        <input id="cfgSenhaAtual" type="password" placeholder="Senha atual"><br>
+        <input id="cfgSenhaNova" type="password" placeholder="Senha nova"><br>
+        <input id="cfgSenhaNova2" type="password" placeholder="Repita a senha nova"><br>
+        <button class="botao" onclick="mudarSenha()">Salvar senha</button>
+        <p id="cfgMsgSenha"></p>
+      </div>
+      <div class="caixa">
+        <h3>Mudar meu nome</h3>
+        <input id="cfgNome" placeholder="Nome novo"><br>
+        <button class="botao" onclick="mudarNome()">Salvar nome</button>
+        <p id="cfgMsgNome"></p>
+      </div>
+      <div class="caixa">
+        <h3>Minha senha</h3>
+        <button class="botao" onclick="verSenha()">Mostrar ou esconder minha senha</button>
+        <p id="cfgVerSenha" style="font-size:18px"></p>
+      </div>
+      <div class="caixa">
+        <button class="botao perigo" onclick="sair()">Sair da conta</button>
+      </div>
+    </div>
+
+    <div id="salario" class="tela">
+      <h1>Salário</h1>
+      <div class="caixa admin">
+        <p>Escolha o amigo e o valor para liberar:</p>
+        <select id="salAmigo"></select><br>
+        <input id="salValor" type="number" placeholder="Valor em Pitucos"><br>
+        <button class="botao" onclick="liberarSalario()">Liberar salário</button>
+        <p id="salMsg"></p>
+      </div>
+      <div class="caixa admin">
+        <h3>Contas dos amigos</h3>
+        <div id="listaContas"></div>
+      </div>
+      <p class="soAmigo">Só o Miguel libera o salário.</p>
+    </div>
+
+    <div id="dinheiro" class="tela">
+      <h1>Dinheiro</h1>
+      <div class="caixa">
+        <p>Seu saldo:</p>
+        <h2 id="saldoTexto">0 Pitucos</h2>
+      </div>
+    </div>
+
+    <div id="loja" class="tela">
+      <h1>Loja</h1>
+      <div id="listaProdutos"></div>
+      <div class="caixa">
+        <p>Quando você quer receber?</p>
+        <input id="diaEntrega" placeholder="Ex.: amanhã na escola">
+      </div>
+      <div class="caixa admin">
+        <h3>Rendas (só o Miguel vê)</h3>
+        <p>Total vendido: <b id="totalVendido">0</b> Pitucos</p>
+        <p>Pessoas que já compraram: <b id="qtdCompradores">0</b></p>
+        <h3>Quem comprou</h3>
+        <div id="listaVendas"></div>
+        <h3>Estoque (só o Miguel altera)</h3>
+        <div id="listaEstoque"></div>
+        <h3>Novo produto</h3>
+        <input id="novoNome" placeholder="Nome do produto"><br>
+        <input id="novoPreco" type="number" placeholder="Preço"><br>
+        <input id="novoEstoque" type="number" placeholder="Estoque"><br>
+        <button class="botao" onclick="novoProduto()">Adicionar produto</button>
+      </div>
+    </div>
+
+    <div id="bitcoin" class="tela">
+      <h1>Bitcoin do Pituco</h1>
+      <div class="caixa">
+        <p id="btcStatus"></p>
+        <p>Rende: <b id="btcRende">0</b> Pitucos por segundo</p>
+        <p>Acumulado para resgatar: <b id="btcAcumulado">0</b></p>
+        <button class="botao" onclick="resgatar()">Resgatar</button>
+      </div>
+      <div class="caixa">
+        <p id="btcProximo"></p>
+        <button class="botao" onclick="melhorarBitcoin()">Comprar ou melhorar</button>
+        <p id="btcMsg"></p>
+      </div>
+    </div>
+
+    <div id="jogos" class="tela">
+      <h1>Jogos</h1>
+      <p>Dez jogos por dia. Cada um dá 100 Pitucos se você ganhar!</p>
+      <div id="listaJogos"></div>
+      <div id="areaJogo" class="caixa" style="display:none">
+        <h3 id="jogoTitulo"></h3>
+        <div id="jogoCorpo"></div>
+        <p id="jogoMsg"></p>
+        <button class="botao" onclick="fecharJogo()">Fechar</button>
+      </div>
+    </div>
+
+    <div id="sorteio" class="tela">
+      <h1>Sorteio</h1>
+      <div class="caixa">
+        <h3>Criar um sorteio</h3>
+        <p>Nomes dos participantes (um por linha):</p>
+        <textarea id="sorNomes" rows="5" style="width:100%;font-size:15px"></textarea>
+        <p>Prêmio:</p>
+        <select id="sorTipo" onchange="trocarTipoPremio()">
+          <option value="pituco">Pitucos</option>
+          <option value="presente">Presente</option>
+        </select><br>
+        <input id="sorValor" type="number" placeholder="Quantos Pitucos?">
+        <input id="sorPresente" placeholder="Nome do presente" style="display:none"><br>
+        <button class="botao" onclick="iniciarSorteio()">Girar a roleta</button>
+        <p id="sorMsg"></p>
+      </div>
+      <div id="roleta" style="display:none"></div>
+      <div class="caixa">
+        <h3>Sorteios já feitos</h3>
+        <div id="listaSorteios"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// Os pedidos aparecem na Loja, só para o Miguel.
+const SALDO_INICIAL = 10000;
+const PREMIO_JOGO = 100;
+const NIVEIS = [
+  { custo: 20000,  rende: 1 },
+  { custo: 50000,  rende: 10 },
+  { custo: 100000, rende: 20 }
+];
+const JOGOS = [
+  { id: 'alvo',   nome: 'Clique no alvo' },
+  { id: 'soma',   nome: 'Conta de mais' },
+  { id: 'memo',   nome: 'Jogo da memória' },
+  { id: 'parimp', nome: 'Par ou ímpar' },
+  { id: 'maior',  nome: 'Qual é o maior?' },
+  { id: 'vezes',  nome: 'Conta de vezes' },
+  { id: 'cor',    nome: 'Acerte a cor' },
+  { id: 'seq',    nome: 'Sequência de números' },
+  { id: 'intruso', nome: 'Ache o intruso' },
+  { id: 'rapida', nome: 'Soma rápida' }
+];
+
+let db = null;
+let atual = null;
+let girando = false;
+
+function agora() { return Date.now(); }
+function hoje() { return new Date().toISOString().slice(0, 10); }
+function sorteio(max) { return Math.floor(Math.random() * max); }
+function fmt(n) { return Math.floor(n).toLocaleString('pt-BR'); }
+function embaralhar(lista) { return lista.slice().sort(function () { return Math.random() - 0.5; }); }
+function esc(t) {
+  return String(t).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function novaConta(senha, admin) {
+  return { senha: senha, admin: !!admin, saldo: SALDO_INICIAL, btcNivel: 0, btcAcum: 0, btcUltimo: agora(), jogou: {} };
+}
+
+function salvar() {
+  try { localStorage.setItem('pituco_db_v3', JSON.stringify(db)); } catch (e) {}
+}
+
+function carregar() {
+  try { db = JSON.parse(localStorage.getItem('pituco_db_v3')); } catch (e) { db = null; }
+  if (!db || !db.contas) {
+    db = {
+      contas: { Miguel: novaConta('', true) },
+      produtos: [],
+      vendas: [],
+      sorteios: []
+    };
+    db.contas.Miguel.precisaSenha = true;
+    try { localStorage.removeItem('pituco_logado'); localStorage.removeItem('pituco_db'); } catch (e) {}
+    salvar();
+  }
+  if (!db.sorteios) db.sorteios = [];
+  if (!db.vendas) db.vendas = [];
+  // as contas começam do zero
+}
+
+function conta() { return db.contas[atual]; }
+function taxa(c) { return c.btcNivel > 0 ? NIVEIS[c.btcNivel - 1].rende : 0; }
+function pendente(c) { return c.btcAcum + taxa(c) * (agora() - c.btcUltimo) / 1000; }
+function achar(nome) {
+  return Object.keys(db.contas).find(function (k) { return k.toLowerCase() === nome.toLowerCase(); });
+}
+
+// ---------- LOGIN E CADASTRO ----------
+function mostrarCadastro(sim) {
+  document.getElementById('blocoEntrar').style.display = sim ? 'none' : 'block';
+  document.getElementById('blocoCadastro').style.display = sim ? 'block' : 'none';
+  document.getElementById('blocoSenhaMiguel').style.display = 'none';
+}
+
+function entrarNoApp(nome) {
+  atual = nome;
+  try { localStorage.setItem('pituco_logado', nome); } catch (e) {}
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  mostrar('dinheiro');
+}
+
+function entrar() {
+  const u = document.getElementById('usuario').value.trim();
+  const s = document.getElementById('senha').value;
+  const chave = achar(u);
+  if (!chave) { document.getElementById('erroLogin').textContent = 'Usuário ou senha errados.'; return; }
+  const c = db.contas[chave];
+  if (c.admin && c.precisaSenha) {
+    document.getElementById('blocoEntrar').style.display = 'none';
+    document.getElementById('blocoSenhaMiguel').style.display = 'block';
+    return;
+  }
+  if (c.senha !== s) { document.getElementById('erroLogin').textContent = 'Usuário ou senha errados.'; return; }
+  entrarNoApp(chave);
+}
+
+function salvarSenhaMiguel() {
+  const s1 = document.getElementById('miguelSenha').value;
+  const s2 = document.getElementById('miguelSenha2').value;
+  const erro = document.getElementById('erroMiguel');
+  if (s1.length < 4) { erro.textContent = 'Use pelo menos 4 caracteres.'; return; }
+  if (s1 !== s2) { erro.textContent = 'As senhas não são iguais.'; return; }
+  db.contas.Miguel.senha = s1;
+  db.contas.Miguel.precisaSenha = false;
+  salvar();
+  entrarNoApp('Miguel');
+}
+
+function cadastrar() {
+  const u = document.getElementById('cadUsuario').value.trim();
+  const s1 = document.getElementById('cadSenha').value;
+  const s2 = document.getElementById('cadSenha2').value;
+  const erro = document.getElementById('erroCad');
+  if (!u || u.length < 2) { erro.textContent = 'Escolha um nome com pelo menos 2 letras.'; return; }
+  if (achar(u)) { erro.textContent = 'Esse nome já existe. Escolha outro.'; return; }
+  if (s1.length < 4) { erro.textContent = 'Use pelo menos 4 caracteres na senha.'; return; }
+  if (s1 !== s2) { erro.textContent = 'As senhas não são iguais.'; return; }
+  db.contas[u] = novaConta(s1, false);
+  salvar();
+  entrarNoApp(u);
+}
+
+function verSenha() {
+  const el = document.getElementById('cfgVerSenha');
+  if (el.textContent) { el.textContent = ''; } else { el.textContent = 'Sua senha: ' + conta().senha; }
+}
+
+function mudarSenha() {
+  const c = conta();
+  const msg = document.getElementById('cfgMsgSenha');
+  const atualS = document.getElementById('cfgSenhaAtual').value;
+  const s1 = document.getElementById('cfgSenhaNova').value;
+  const s2 = document.getElementById('cfgSenhaNova2').value;
+  if (c.senha !== atualS) { msg.textContent = 'A senha atual está errada.'; return; }
+  if (s1.length < 4) { msg.textContent = 'Use pelo menos 4 caracteres.'; return; }
+  if (s1 !== s2) { msg.textContent = 'As senhas novas não são iguais.'; return; }
+  c.senha = s1;
+  salvar();
+  document.getElementById('cfgSenhaAtual').value = '';
+  document.getElementById('cfgSenhaNova').value = '';
+  document.getElementById('cfgSenhaNova2').value = '';
+  msg.textContent = 'Senha mudada!';
+}
+
+function mudarNome() {
+  const msg = document.getElementById('cfgMsgNome');
+  const novo = document.getElementById('cfgNome').value.trim();
+  if (novo.length < 2) { msg.textContent = 'Escolha um nome com pelo menos 2 letras.'; return; }
+  const jaExiste = achar(novo);
+  if (jaExiste && jaExiste !== atual) { msg.textContent = 'Esse nome já existe.'; return; }
+  if (db.contas[atual].admin) { msg.textContent = 'A conta principal mantém o nome Miguel.'; return; }
+  db.contas[novo] = db.contas[atual];
+  delete db.contas[atual];
+  db.vendas.forEach(function (v) { if (v.usuario === atual) v.usuario = novo; });
+  db.sorteios.forEach(function (s) { if (s.criador === atual) s.criador = novo; });
+  atual = novo;
+  salvar();
+  document.getElementById('cfgNome').value = '';
+  msg.textContent = 'Nome mudado para ' + novo + '!';
+}
+
+function sair() {
+  atual = null;
+  try { localStorage.removeItem('pituco_logado'); } catch (e) {}
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login').style.display = 'block';
+  document.getElementById('blocoEntrar').style.display = 'block';
+  document.getElementById('blocoCadastro').style.display = 'none';
+  document.getElementById('blocoSenhaMiguel').style.display = 'none';
+  document.getElementById('usuario').value = '';
+  document.getElementById('senha').value = '';
+  document.getElementById('erroLogin').textContent = '';
+}
+
+function mostrar(id) {
+  document.querySelectorAll('.tela').forEach(function (t) { t.classList.remove('ativa'); });
+  document.getElementById(id).classList.add('ativa');
+  desenhar();
+}
+
+// ---------- DESENHAR AS TELAS ----------
+function desenhar() {
+  if (!atual) return;
+  const c = conta();
+  const adm = c.admin;
+
+  document.querySelectorAll('.admin').forEach(function (e) { e.style.display = adm ? 'block' : 'none'; });
+  document.querySelectorAll('.soAmigo').forEach(function (e) { e.style.display = adm ? 'none' : 'block'; });
+
+  document.getElementById('saldoTexto').textContent = fmt(c.saldo) + ' Pitucos';
+
+  const sel = document.getElementById('salAmigo');
+  sel.innerHTML = '';
+  let htmlContas = '';
+  Object.keys(db.contas).forEach(function (nome) {
+    if (!db.contas[nome].admin) {
+      const o = document.createElement('option');
+      o.value = nome;
+      o.textContent = nome + ' (' + fmt(db.contas[nome].saldo) + ')';
+      sel.appendChild(o);
+      htmlContas += '<p>@' + esc(nome) + ' | saldo: ' + fmt(db.contas[nome].saldo) + '</p>';
+    }
+  });
+  document.getElementById('listaContas').innerHTML = htmlContas || '<p>Nenhum amigo cadastrou ainda.</p>';
+
+  let htmlProdutos = '';
+  db.produtos.forEach(function (p) {
+    htmlProdutos += '<div class="caixa"><b>' + esc(p.nome) + '</b><br>Preço: ' + fmt(p.preco) + ' Pitucos<br>';
+    if (p.estoque > 0) {
+      htmlProdutos += 'Em estoque: ' + p.estoque + '<br><button class="botao" onclick="comprar(' + p.id + ')">Comprar</button>';
+    } else {
+      htmlProdutos += '<i>Esgotado</i>';
+    }
+    htmlProdutos += '</div>';
+  });
+  document.getElementById('listaProdutos').innerHTML = htmlProdutos || '<p>A loja está vazia.</p>';
+
+  let total = 0;
+  const compradores = {};
+  let htmlVendas = '';
+  db.vendas.forEach(function (v) {
+    total += v.preco;
+    compradores[v.usuario] = true;
+  });
+  for (let i = db.vendas.length - 1; i >= 0; i--) {
+    const v = db.vendas[i];
+    htmlVendas += '<div style="border-bottom:1px solid #ddd;padding:6px 0">@' + esc(v.usuario) + ' comprou <b>' + esc(v.produto) + '</b> por ' + fmt(v.preco) +
+      '<br>Quer receber: <b>' + esc(v.entrega || 'amanhã') + '</b><br>' +
+      (v.entregue ? '<i>Entregue</i> ' : '<i>Falta entregar</i> ') +
+      '<button class="botao" style="padding:4px 10px;font-size:13px" onclick="marcarEntregue(' + i + ')">' + (v.entregue ? 'Desfazer' : 'Marcar entregue') + '</button></div>';
+  }
+  document.getElementById('totalVendido').textContent = fmt(total);
+  document.getElementById('qtdCompradores').textContent = Object.keys(compradores).length;
+  document.getElementById('listaVendas').innerHTML = htmlVendas || '<p>Ninguém comprou ainda.</p>';
+
+  let htmlEstoque = '';
+  db.produtos.forEach(function (p) {
+    htmlEstoque += '<p>' + esc(p.nome) + ': <input id="est' + p.id + '" type="number" value="' + p.estoque + '" style="width:80px"> ' +
+      '<button class="botao" onclick="salvarEstoque(' + p.id + ')">Salvar</button> ' +
+      '<button class="botao perigo" onclick="removerProduto(' + p.id + ')">Remover</button></p>';
+  });
+  document.getElementById('listaEstoque').innerHTML = htmlEstoque || '<p>Nenhum produto.</p>';
+
+  document.getElementById('btcRende').textContent = taxa(c);
+  document.getElementById('btcStatus').textContent = c.btcNivel === 0
+    ? 'Você ainda não tem o Bitcoin do Pituco.'
+    : 'Seu Bitcoin está no nível ' + c.btcNivel + ' de ' + NIVEIS.length + '.';
+  if (c.btcNivel >= NIVEIS.length) {
+    document.getElementById('btcProximo').textContent = 'Nível máximo! Parabéns!';
+  } else {
+    const prox = NIVEIS[c.btcNivel];
+    document.getElementById('btcProximo').textContent =
+      (c.btcNivel === 0 ? 'Comprar o Bitcoin' : 'Melhorar para o nível ' + (c.btcNivel + 1)) +
+      ' custa ' + fmt(prox.custo) + ' Pitucos e rende ' + prox.rende + ' por segundo.';
+  }
+  desenharJogos();
+  desenharSorteios();
+  atualizarBitcoin();
+}
+
+function atualizarBitcoin() {
+  if (!atual) return;
+  document.getElementById('btcAcumulado').textContent = fmt(pendente(conta()));
+}
+
+// ---------- AÇÕES ----------
+function liberarSalario() {
+  const nome = document.getElementById('salAmigo').value;
+  const valor = Number(document.getElementById('salValor').value);
+  if (!nome || !(valor > 0)) { document.getElementById('salMsg').textContent = 'Escolha um amigo e um valor.'; return; }
+  db.contas[nome].saldo += valor;
+  salvar();
+  document.getElementById('salValor').value = '';
+  desenhar();
+  document.getElementById('salMsg').textContent = 'Liberado ' + fmt(valor) + ' Pitucos para ' + nome + '!';
+}
+
+function comprar(id) {
+  const c = conta();
+  const p = db.produtos.find(function (x) { return x.id === id; });
+  if (!p || p.estoque <= 0) { alert('Esgotado!'); return; }
+  if (c.saldo < p.preco) { alert('Saldo insuficiente.'); return; }
+  c.saldo -= p.preco;
+  p.estoque -= 1;
+  db.vendas.push({ usuario: atual, produto: p.nome, preco: p.preco, quando: agora(), entrega: document.getElementById('diaEntrega').value.trim() || 'amanhã', entregue: false });
+  const dono = Object.values(db.contas).find(function (x) { return x.admin; });
+  if (dono && dono !== c) dono.saldo += p.preco;
+  salvar();
+  desenhar();
+  alert('Compra feita! O Miguel vai entregar: ' + (document.getElementById('diaEntrega').value.trim() || 'amanhã') + '.');
+}
+
+function marcarEntregue(i) {
+  if (db.vendas[i]) { db.vendas[i].entregue = !db.vendas[i].entregue; salvar(); desenhar(); }
+}
+
+function salvarEstoque(id) {
+  const p = db.produtos.find(function (x) { return x.id === id; });
+  const v = Number(document.getElementById('est' + id).value);
+  if (p && v >= 0) { p.estoque = Math.floor(v); salvar(); desenhar(); }
+}
+
+function removerProduto(id) {
+  const p = db.produtos.find(function (x) { return x.id === id; });
+  if (!p) return;
+  if (!confirm('Remover "' + p.nome + '" da loja de vez?')) return;
+  db.produtos = db.produtos.filter(function (x) { return x.id !== id; });
+  salvar();
+  desenhar();
+}
+
+function novoProduto() {
+  const nome = document.getElementById('novoNome').value.trim();
+  const preco = Number(document.getElementById('novoPreco').value);
+  const estoque = Number(document.getElementById('novoEstoque').value);
+  if (!nome || !(preco > 0) || !(estoque >= 0)) { alert('Preencha nome, preço e estoque.'); return; }
+  db.produtos.push({ id: agora(), nome: nome, preco: preco, estoque: Math.floor(estoque) });
+  salvar();
+  document.getElementById('novoNome').value = '';
+  document.getElementById('novoPreco').value = '';
+  document.getElementById('novoEstoque').value = '';
+  desenhar();
+}
+
+function resgatar() {
+  const c = conta();
+  const p = pendente(c);
+  const inteiro = Math.floor(p);
+  c.saldo += inteiro;
+  c.btcAcum = p - inteiro;
+  c.btcUltimo = agora();
+  salvar();
+  desenhar();
+}
+
+function melhorarBitcoin() {
+  const c = conta();
+  const msg = document.getElementById('btcMsg');
+  if (c.btcNivel >= NIVEIS.length) { msg.textContent = 'Você já está no nível máximo!'; return; }
+  const prox = NIVEIS[c.btcNivel];
+  if (c.saldo < prox.custo) { msg.textContent = 'Saldo insuficiente.'; return; }
+  c.btcAcum = pendente(c);
+  c.btcUltimo = agora();
+  c.saldo -= prox.custo;
+  c.btcNivel += 1;
+  salvar();
+  desenhar();
+  document.getElementById('btcMsg').textContent = 'Bitcoin no nível ' + c.btcNivel + '!';
+}
+
+// ---------- SORTEIO ----------
+function trocarTipoPremio() {
+  const tipo = document.getElementById('sorTipo').value;
+  document.getElementById('sorValor').style.display = tipo === 'pituco' ? 'inline-block' : 'none';
+  document.getElementById('sorPresente').style.display = tipo === 'presente' ? 'inline-block' : 'none';
+}
+
+function iniciarSorteio() {
+  if (girando) return;
+  const msg = document.getElementById('sorMsg');
+  const c = conta();
+  const nomes = document.getElementById('sorNomes').value.split('\n')
+    .map(function (n) { return n.trim(); })
+    .filter(function (n) { return n.length > 0; });
+  const tipo = document.getElementById('sorTipo').value;
+  const valor = Math.floor(Number(document.getElementById('sorValor').value));
+  const presente = document.getElementById('sorPresente').value.trim();
+
+  if (nomes.length < 2) { msg.textContent = 'Coloque pelo menos 2 nomes.'; return; }
+  if (tipo === 'pituco') {
+    if (!(valor > 0)) { msg.textContent = 'Diga quantos Pitucos.'; return; }
+    if (c.saldo < valor) { msg.textContent = 'Você não tem Pitucos suficientes para esse prêmio.'; return; }
+  } else if (!presente) {
+    msg.textContent = 'Escreva o nome do presente.'; return;
+  }
+
+  msg.textContent = '';
+  girando = true;
+  const premio = tipo === 'pituco' ? fmt(valor) + ' Pitucos' : presente;
+  const restantes = nomes.slice();
+  const roleta = document.getElementById('roleta');
+  roleta.style.display = 'block';
+  roleta.textContent = 'Valendo: ' + premio;
+
+  function rodada() {
+    if (restantes.length === 1) {
+      const ganhador = restantes[0];
+      roleta.innerHTML = '🎉 ' + esc(ganhador) + ' ganhou!<br>' + esc(premio);
+      if (tipo === 'pituco') {
+        c.saldo -= valor;
+        const dono = achar(ganhador);
+        if (dono) db.contas[dono].saldo += valor;
+      }
+      db.sorteios.push({ criador: atual, ganhador: ganhador, premio: premio, tipo: tipo, quando: agora() });
+      salvar();
+      girando = false;
+      desenhar();
+      return;
+    }
+    const i = sorteio(restantes.length);
+    const fora = restantes.splice(i, 1)[0];
+    roleta.innerHTML = '❌ ' + esc(fora) + ' foi eliminado<br><small>Restam ' + restantes.length + '</small>';
+    setTimeout(rodada, 1500);
+  }
+  setTimeout(rodada, 1200);
+}
+
+function desenharSorteios() {
+  let html = '';
+  db.sorteios.slice().reverse().forEach(function (s) {
+    html += '<p>' + esc(s.ganhador) + ' ganhou ' + esc(s.premio) + ' (sorteio de @' + esc(s.criador) + ')</p>';
+  });
+  document.getElementById('listaSorteios').innerHTML = html || '<p>Nenhum sorteio ainda.</p>';
+}
+
+// ---------- JOGOS ----------
+function jaJogou(jogoId) {
+  const c = conta();
+  if (!c.jogou) c.jogou = {};
+  return c.jogou[jogoId] === hoje();
+}
+
+function desenharJogos() {
+  let html = '';
+  JOGOS.forEach(function (j) {
+    html += '<div class="caixa"><b>' + j.nome + '</b> ';
+    if (jaJogou(j.id)) {
+      html += '<i>(já jogou hoje)</i>';
+    } else {
+      html += '<button class="botao" onclick="abrirJogo(\'' + j.id + '\')">Jogar</button>';
+    }
+    html += '</div>';
+  });
+  document.getElementById('listaJogos').innerHTML = html;
+}
+
+function terminarJogo(jogoId, ganhou) {
+  const c = conta();
+  if (!c.jogou) c.jogou = {};
+  c.jogou[jogoId] = hoje();
+  if (ganhou) c.saldo += PREMIO_JOGO;
+  salvar();
+  document.getElementById('jogoMsg').textContent = ganhou ? 'Você ganhou ' + PREMIO_JOGO + ' Pitucos!' : 'Não foi dessa vez. Tente amanhã!';
+  document.getElementById('jogoCorpo').innerHTML = '';
+  desenhar();
+}
+
+function fecharJogo() {
+  document.getElementById('areaJogo').style.display = 'none';
+}
+
+function botoesResposta(jogoId, opcoes, certa) {
+  let html = '';
+  opcoes.forEach(function (o) {
+    html += '<button class="botao" style="margin:4px" onclick="terminarJogo(\'' + jogoId + '\',' + (o === certa) + ')">' + o + '</button>';
+  });
+  return html;
+}
+
+function abrirJogo(jogoId) {
+  if (jaJogou(jogoId)) return;
+  const area = document.getElementById('areaJogo');
+  const corpo = document.getElementById('jogoCorpo');
+  const j = JOGOS.find(function (x) { return x.id === jogoId; });
+  area.style.display = 'block';
+  document.getElementById('jogoTitulo').textContent = j.nome;
+  document.getElementById('jogoMsg').textContent = '';
+
+  if (jogoId === 'alvo') {
+    corpo.innerHTML = '<p>Clique no alvo 3 vezes antes de acabar o tempo (10 segundos)!</p>' +
+      '<div id="campo" style="position:relative;height:200px;background:#eee;border-radius:10px"></div>';
+    let acertos = 0, acabou = false;
+    const campo = document.getElementById('campo');
+    const alvo = document.createElement('div');
+    alvo.style.cssText = 'position:absolute;width:40px;height:40px;border-radius:50%;background:red;cursor:pointer';
+    function mover() {
+      alvo.style.left = sorteio(Math.max(campo.clientWidth - 40, 10)) + 'px';
+      alvo.style.top = sorteio(150) + 'px';
+    }
+    alvo.onclick = function () {
+      if (acabou) return;
+      acertos++;
+      if (acertos >= 3) { acabou = true; terminarJogo('alvo', true); } else { mover(); }
+    };
+    campo.appendChild(alvo);
+    mover();
+    setTimeout(function () { if (!acabou) { acabou = true; terminarJogo('alvo', false); } }, 10000);
+  }
+
+  if (jogoId === 'soma') {
+    const a = sorteio(50) + 1, b = sorteio(50) + 1, certa = a + b;
+    const opcoes = embaralhar([certa, certa + 1, certa - 2, certa + 10]);
+    corpo.innerHTML = '<p>Quanto é ' + a + ' + ' + b + '?</p>' + botoesResposta('soma', opcoes, certa);
+  }
+
+  if (jogoId === 'vezes') {
+    const a = sorteio(9) + 2, b = sorteio(9) + 2, certa = a * b;
+    const opcoes = embaralhar([certa, certa + a, certa - b, certa + 2]);
+    corpo.innerHTML = '<p>Quanto é ' + a + ' x ' + b + '?</p>' + botoesResposta('vezes', opcoes, certa);
+  }
+
+  if (jogoId === 'parimp') {
+    const n = sorteio(100) + 1;
+    const certa = n % 2 === 0 ? 'Par' : 'Ímpar';
+    corpo.innerHTML = '<p>O número ' + n + ' é par ou ímpar?</p>' + botoesResposta('parimp', ['Par', 'Ímpar'], certa);
+  }
+
+  if (jogoId === 'maior') {
+    const nums = [];
+    while (nums.length < 3) {
+      const n = sorteio(900) + 1;
+      if (nums.indexOf(n) === -1) nums.push(n);
+    }
+    const certa = Math.max.apply(null, nums);
+    corpo.innerHTML = '<p>Qual é o maior número?</p>' + botoesResposta('maior', nums, certa);
+  }
+
+  if (jogoId === 'cor') {
+    const cores = ['Vermelho', 'Azul', 'Verde', 'Amarelo'];
+    const css = { Vermelho: 'red', Azul: 'blue', Verde: 'green', Amarelo: 'gold' };
+    const certa = cores[sorteio(4)];
+    corpo.innerHTML = '<div style="width:100px;height:100px;border-radius:12px;background:' + css[certa] + '"></div>' +
+      '<p>Que cor é essa?</p>' + botoesResposta('cor', cores, certa);
+  }
+
+  if (jogoId === 'seq') {
+    const inicio = sorteio(10) + 1, passo = sorteio(5) + 2;
+    const lista = [inicio, inicio + passo, inicio + 2 * passo, inicio + 3 * passo];
+    const certa = inicio + 4 * passo;
+    const opcoes = embaralhar([certa, certa + 1, certa - passo, certa + passo]);
+    corpo.innerHTML = '<p>Qual número vem depois?</p><p style="font-size:22px">' + lista.join(', ') + ', ?</p>' +
+      botoesResposta('seq', opcoes, certa);
+  }
+
+  if (jogoId === 'intruso') {
+    const grupos = [
+      { certos: ['🐶', '🐱', '🐭', '🐰'], intruso: '🍎' },
+      { certos: ['🍎', '🍌', '🍇', '🍓'], intruso: '🚗' },
+      { certos: ['🚗', '🚕', '🚌', '🚓'], intruso: '🐶' },
+      { certos: ['⚽', '🏀', '🎾', '🏐'], intruso: '🍌' }
+    ];
+    const g = grupos[sorteio(grupos.length)];
+    const opcoes = embaralhar(g.certos.slice(0, 3).concat([g.intruso]));
+    corpo.innerHTML = '<p>Qual deles não combina com os outros?</p>' +
+      opcoes.map(function (o) {
+        return '<button class="botao" style="margin:4px;font-size:30px" onclick="terminarJogo(\'intruso\',' + (o === g.intruso) + ')">' + o + '</button>';
+      }).join('');
+  }
+
+  if (jogoId === 'rapida') {
+    corpo.innerHTML = '<p>Resolva 3 contas em 15 segundos!</p><div id="rapidaArea"></div>';
+    let acertos = 0, acabou = false, conta1 = 0;
+    const area2 = document.getElementById('rapidaArea');
+    function nova() {
+      const a = sorteio(20) + 1, b = sorteio(20) + 1;
+      conta1 = a + b;
+      area2.innerHTML = '<p style="font-size:22px">' + a + ' + ' + b + ' = ?</p>' +
+        '<input id="rapidaResp" type="number"> <button class="botao" id="rapidaOk">Responder</button>';
+      document.getElementById('rapidaOk').onclick = function () {
+        if (acabou) return;
+        const v = Number(document.getElementById('rapidaResp').value);
+        if (v === conta1) {
+          acertos++;
+          if (acertos >= 3) { acabou = true; terminarJogo('rapida', true); } else { nova(); }
+        } else {
+          acabou = true; terminarJogo('rapida', false);
+        }
+      };
+    }
+    nova();
+    setTimeout(function () { if (!acabou) { acabou = true; terminarJogo('rapida', false); } }, 15000);
+  }
+
+  if (jogoId === 'memo') {
+    const emojis = ['🐶', '🐱', '🦊', '🐸'];
+    const cartas = embaralhar(emojis.concat(emojis));
+    let virada = null, travado = false, pares = 0;
+    corpo.innerHTML = '<p>Ache os 4 pares!</p><div id="tabuleiro"></div>';
+    const tab = document.getElementById('tabuleiro');
+    cartas.forEach(function (e) {
+      const b = document.createElement('button');
+      b.className = 'botao';
+      b.style.cssText = 'width:60px;height:60px;margin:4px;font-size:26px';
+      b.textContent = '?';
+      b.onclick = function () {
+        if (travado || b.textContent !== '?') return;
+        b.textContent = e;
+        if (!virada) { virada = b; return; }
+        if (virada.textContent === e) {
+          pares++;
+          virada = null;
+          if (pares === 4) terminarJogo('memo', true);
+        } else {
+          travado = true;
+          const primeira = virada;
+          virada = null;
+          setTimeout(function () { b.textContent = '?'; primeira.textContent = '?'; travado = false; }, 800);
+        }
+      };
+      tab.appendChild(b);
+    });
+  }
+}
+
+// ---------- COMEÇO ----------
+carregar();
+setInterval(atualizarBitcoin, 1000);
+try {
+  const lembrado = localStorage.getItem('pituco_logado');
+  if (lembrado && db.contas[lembrado] && !db.contas[lembrado].precisaSenha) { entrarNoApp(lembrado); }
+} catch (e) {}
+</script>
+</body>
+  </html>
