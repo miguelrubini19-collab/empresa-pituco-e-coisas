@@ -24,6 +24,12 @@
   #login { max-width: 320px; margin: 40px auto; text-align: center; }
   #login h2 { color: #e6a800; }
   #roleta { font-size: 28px; font-weight: bold; text-align: center; padding: 20px; background: #fff8dc; border-radius: 12px; min-height: 80px; }
+  .cartaoVisual { color: #fff; border-radius: 14px; padding: 16px; max-width: 300px; margin-top: 6px; }
+  .cartaoVisual .cod { font-size: 22px; letter-spacing: 3px; margin: 14px 0; }
+  .cartaoVisual.normal { background: linear-gradient(135deg, #3a3a3a, #777); }
+  .cartaoVisual.gold { background: linear-gradient(135deg, #b8860b, #ffd700); color: #000; }
+  .cartaoVisual.black { background: linear-gradient(135deg, #000, #2b2b2b); }
+  .passoBtn { display: block; width: 100%; margin: 6px 0; }
 </style>
 </head>
 <body>
@@ -70,6 +76,7 @@
     <button onclick="mostrar('salario')">Salário</button>
     <button onclick="mostrar('dinheiro')">Dinheiro</button>
     <button onclick="mostrar('loja')">Loja</button>
+    <button onclick="mostrar('banco')">Banco e Cartão</button>
     <button onclick="mostrar('bitcoin')">Bitcoin</button>
     <button onclick="mostrar('jogos')">Jogos</button>
     <button onclick="mostrar('sorteio')">Sorteio</button>
@@ -97,6 +104,11 @@
         <h3>Minha senha</h3>
         <button class="botao" onclick="verSenha()">Mostrar ou esconder minha senha</button>
         <p id="cfgVerSenha" style="font-size:18px"></p>
+      </div>
+      <div class="caixa" id="caixaCartoes" style="display:none">
+        <h3>Meus cartões</h3>
+        <p>Anote o código no papel, ou mostre a tela do celular para pagar na loja.</p>
+        <div id="listaCartoes"></div>
       </div>
       <div class="caixa">
         <button class="botao perigo" onclick="sair()">Sair da conta</button>
@@ -130,10 +142,7 @@
     <div id="loja" class="tela">
       <h1>Loja</h1>
       <div id="listaProdutos"></div>
-      <div class="caixa">
-        <p>Quando você quer receber?</p>
-        <input id="diaEntrega" placeholder="Ex.: amanhã na escola">
-      </div>
+      <input id="diaEntrega" type="hidden">
       <div class="caixa admin">
         <h3>Rendas (só o Miguel vê)</h3>
         <p>Total vendido: <b id="totalVendido">0</b> Pitucos</p>
@@ -148,6 +157,17 @@
         <input id="novoEstoque" type="number" placeholder="Estoque"><br>
         <button class="botao" onclick="novoProduto()">Adicionar produto</button>
       </div>
+    </div>
+
+    <div id="banco" class="tela">
+      <h1>Banco e Cartão</h1>
+      <div class="caixa">
+        <p>Seu saldo:</p>
+        <h2 id="bancoSaldo">0 Pitucos</h2>
+        <p>Para abrir um cartão no Banco Pituco, você precisa ter pelo menos <b id="bancoMinimo"></b> Pitucos.</p>
+      </div>
+      <div id="listaBanco"></div>
+      <p id="bancoMsg" style="font-weight:bold"></p>
     </div>
 
     <div id="bitcoin" class="tela">
@@ -203,10 +223,55 @@
   </div>
 </div>
 
+<div id="telaCartao" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:50;align-items:center;justify-content:center;padding:16px;overflow:auto">
+  <div class="caixa" style="max-width:340px;width:100%;text-align:center">
+    <h3>Pagar com cartão</h3>
+    <p id="cartaoInfo"></p>
+    <input id="cartaoEntrega" placeholder="Quando quer receber? (ex.: amanhã)"><br>
+    <select id="cartaoForma">
+      <option value="débito">Débito</option>
+      <option value="crédito">Crédito</option>
+    </select>
+
+    <div id="cartaoOpcoes">
+      <button class="botao passoBtn" onclick="mostrarPasso('cartaoEscrever')">⌨ Escrever código</button>
+      <button class="botao passoBtn" onclick="mostrarPasso('cartaoCompartilhar')">📤 Compartilhar</button>
+      <button class="botao passoBtn" onclick="mostrarPasso('cartaoCamera')">📷 Mostrar a tela</button>
+    </div>
+
+    <div id="cartaoEscrever" style="display:none">
+      <input id="cartaoCodigo" placeholder="Código do cartão" inputmode="numeric"><br>
+      <button class="botao" onclick="pagarEscrito()">Pagar</button>
+    </div>
+
+    <div id="cartaoCompartilhar" style="display:none">
+      <p>Escolha um dos seus cartões:</p>
+      <select id="cartaoMeus"></select><br>
+      <button class="botao" onclick="compartilharCodigo()">Compartilhar código</button>
+    </div>
+
+    <div id="cartaoCamera" style="display:none">
+      <p style="font-weight:bold;font-size:18px">Mostre o seu cartão</p>
+      <video id="cartaoVideo" playsinline muted style="width:100%;border-radius:10px;background:#000"></video>
+    </div>
+
+    <div id="cartaoLeitura" style="font-size:18px;padding:12px;background:#fff8dc;border-radius:10px;margin:8px 0">Escolha como pagar 💳</div>
+    <button class="botao" onclick="mostrarPasso('cartaoOpcoes')">Voltar</button>
+    <button class="botao perigo" onclick="fecharCartao()">Cancelar</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // Os pedidos aparecem na Loja, só para o Miguel.
 const SALDO_INICIAL = 10000;
 const PREMIO_JOGO = 100;
+const BANCO_MINIMO = 100000; // saldo mínimo para abrir um cartão no Banco Pituco
+const TIPOS_CARTAO = [
+  { id: 'normal', nome: 'Cartão Normal', preco: 5000 },
+  { id: 'gold',   nome: 'Cartão Gold',   preco: 30000 },
+  { id: 'black',  nome: 'Cartão Black',  preco: 60000 }
+];
 const NIVEIS = [
   { custo: 20000,  rende: 1 },
   { custo: 50000,  rende: 10 },
@@ -228,6 +293,7 @@ const JOGOS = [
 let db = null;
 let atual = null;
 let girando = false;
+let codigosVisiveis = {};
 
 function agora() { return Date.now(); }
 function hoje() { return new Date().toISOString().slice(0, 10); }
@@ -241,7 +307,7 @@ function esc(t) {
 }
 
 function novaConta(senha, admin) {
-  return { senha: senha, admin: !!admin, saldo: SALDO_INICIAL, btcNivel: 0, btcAcum: 0, btcUltimo: agora(), jogou: {} };
+  return { senha: senha, admin: !!admin, saldo: SALDO_INICIAL, btcNivel: 0, btcAcum: 0, btcUltimo: agora(), jogou: {}, cartoes: [] };
 }
 
 function salvar() {
@@ -263,7 +329,11 @@ function carregar() {
   }
   if (!db.sorteios) db.sorteios = [];
   if (!db.vendas) db.vendas = [];
-  // as contas começam do zero
+  Object.keys(db.contas).forEach(function (n) {
+    if (!db.contas[n].cartoes) { db.contas[n].cartoes = []; }
+    delete db.contas[n].cartao; // cartão antigo automático: agora só existe depois de comprar
+  });
+  salvar();
 }
 
 function conta() { return db.contas[atual]; }
@@ -329,6 +399,227 @@ function cadastrar() {
   entrarNoApp(u);
 }
 
+// ---------- BANCO E CARTÃO ----------
+function tipoDe(id) {
+  return TIPOS_CARTAO.find(function (t) { return t.id === id; }) || TIPOS_CARTAO[0];
+}
+
+function gerarCodigo() {
+  let codigo;
+  do {
+    codigo = String(100000 + Math.floor(Math.random() * 900000));
+  } while (acharCartao(codigo));
+  return codigo;
+}
+
+function acharCartao(codigo) {
+  const nomes = Object.keys(db.contas);
+  for (let i = 0; i < nomes.length; i++) {
+    const k = (db.contas[nomes[i]].cartoes || []).find(function (x) { return x.codigo === codigo; });
+    if (k) return { nome: nomes[i], cartao: k };
+  }
+  return null;
+}
+
+function desenharBanco() {
+  const c = conta();
+  document.getElementById('bancoSaldo').textContent = fmt(c.saldo) + ' Pitucos';
+  document.getElementById('bancoMinimo').textContent = fmt(BANCO_MINIMO);
+  let html = '';
+  TIPOS_CARTAO.forEach(function (t) {
+    const qtd = c.cartoes.filter(function (k) { return k.tipo === t.id; }).length;
+    html += '<div class="caixa"><div class="cartaoVisual ' + t.id + '"><b>' + t.nome + ' 💳</b>' +
+      '<div style="margin-top:10px">Custa ' + fmt(t.preco) + ' Pitucos</div>' +
+      '<div style="font-size:13px">Débito e Crédito</div></div>' +
+      (qtd > 0 ? '<p>Você já tem ' + qtd + '</p>' : '') +
+      '<button class="botao2" style="margin-top:8px" onclick="comprarCartao(\'' + t.id + '\')">Comprar</button></div>';
+  });
+  document.getElementById('listaBanco').innerHTML = html;
+}
+
+function comprarCartao(tipoId) {
+  const c = conta();
+  const t = tipoDe(tipoId);
+  const msg = document.getElementById('bancoMsg');
+  if (c.saldo < BANCO_MINIMO) { msg.textContent = 'Você precisa ter pelo menos ' + fmt(BANCO_MINIMO) + ' Pitucos para abrir um cartão.'; return; }
+  if (c.saldo < t.preco) { msg.textContent = 'Saldo insuficiente para o ' + t.nome + '.'; return; }
+  if (!confirm('Comprar o ' + t.nome + ' por ' + fmt(t.preco) + ' Pitucos?')) return;
+  c.saldo -= t.preco;
+  const dono = Object.values(db.contas).find(function (x) { return x.admin; });
+  if (dono && dono !== c) dono.saldo += t.preco;
+  const codigo = gerarCodigo();
+  c.cartoes.push({ tipo: t.id, codigo: codigo, criado: agora() });
+  salvar();
+  desenhar();
+  document.getElementById('bancoMsg').textContent = t.nome + ' comprado! O código dele está em Configurações ⚙.';
+}
+
+function desenharCartoes() {
+  const c = conta();
+  document.getElementById('caixaCartoes').style.display = c.cartoes.length ? 'block' : 'none';
+  let html = '';
+  c.cartoes.forEach(function (k) {
+    const t = tipoDe(k.tipo);
+    const vis = !!codigosVisiveis[k.codigo];
+    html += '<div style="margin-bottom:18px"><div class="cartaoVisual ' + k.tipo + '">' +
+      '<div style="font-weight:bold">' + esc(t.nome) + ' 💳</div>' +
+      '<div class="cod">' + (vis ? k.codigo : '••••••') + '</div>' +
+      '<div>' + esc(atual) + '</div><div style="font-size:13px">Débito e Crédito</div></div>' +
+      (vis ? '<div id="qr' + k.codigo + '" style="background:#fff;padding:8px;display:inline-block;margin-top:6px"></div><br>' : '') +
+      '<button class="botao" style="margin-top:8px" onclick="alternarCodigo(\'' + k.codigo + '\')">Mostrar ou esconder o código</button> ' +
+      '<button class="botao2" style="margin-top:8px" onclick="compartilhar(\'' + k.codigo + '\')">Compartilhar</button></div>';
+  });
+  document.getElementById('listaCartoes').innerHTML = html;
+  c.cartoes.forEach(function (k) {
+    if (!codigosVisiveis[k.codigo]) return;
+    const el = document.getElementById('qr' + k.codigo);
+    if (!el) return;
+    if (typeof QRCode !== 'undefined') {
+      new QRCode(el, { text: k.codigo, width: 140, height: 140 });
+    } else {
+      el.remove();
+    }
+  });
+}
+
+function alternarCodigo(codigo) {
+  codigosVisiveis[codigo] = !codigosVisiveis[codigo];
+  desenharCartoes();
+}
+
+function compartilhar(codigo) {
+  const texto = 'Código do meu cartão Pituco: ' + codigo;
+  if (navigator.share) {
+    navigator.share({ text: texto }).catch(function () {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(texto).then(function () { alert('Código copiado!'); }, function () { alert(texto); });
+  } else {
+    alert(texto);
+  }
+}
+
+// ---------- PAGAR COM CARTÃO ----------
+let cartaoProduto = null;
+let lendoCartao = false;
+let streamCam = null;
+let timerCam = null;
+
+function abrirCartao(id) {
+  const p = db.produtos.find(function (x) { return x.id === id; });
+  if (!p || p.estoque <= 0) { alert('Esgotado!'); return; }
+  if (!conta().cartoes.length) { alert('Compre um cartão no Banco e Cartão primeiro.'); return; }
+  cartaoProduto = id;
+  lendoCartao = false;
+  document.getElementById('cartaoInfo').textContent = p.nome + ' - ' + fmt(p.preco) + ' Pitucos';
+  document.getElementById('cartaoCodigo').value = '';
+  document.getElementById('cartaoEntrega').value = '';
+  const sel = document.getElementById('cartaoMeus');
+  sel.innerHTML = '';
+  conta().cartoes.forEach(function (k) {
+    const o = document.createElement('option');
+    o.value = k.codigo;
+    o.textContent = tipoDe(k.tipo).nome + ' - ' + k.codigo;
+    sel.appendChild(o);
+  });
+  mostrarPasso('cartaoOpcoes');
+  document.getElementById('telaCartao').style.display = 'flex';
+}
+
+function mostrarPasso(passo) {
+  ['cartaoOpcoes', 'cartaoEscrever', 'cartaoCompartilhar', 'cartaoCamera'].forEach(function (id) {
+    document.getElementById(id).style.display = id === passo ? 'block' : 'none';
+  });
+  pararCamera();
+  const leitura = document.getElementById('cartaoLeitura');
+  leitura.textContent = passo === 'cartaoOpcoes' ? 'Escolha como pagar 💳' : (passo === 'cartaoCamera' ? 'Procurando o cartão...' : 'Aproxime o cartão 💳');
+  if (passo === 'cartaoCamera') abrirCamera();
+}
+
+function fecharCartao() {
+  pararCamera();
+  document.getElementById('telaCartao').style.display = 'none';
+  cartaoProduto = null;
+}
+
+async function abrirCamera() {
+  const leitura = document.getElementById('cartaoLeitura');
+  const video = document.getElementById('cartaoVideo');
+  try {
+    streamCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    video.srcObject = streamCam;
+    await video.play();
+  } catch (e) {
+    leitura.textContent = 'Não consegui abrir a câmera. Use "Escrever código".';
+    return;
+  }
+  if (!('BarcodeDetector' in window)) {
+    leitura.textContent = 'Este celular não lê o cartão pela câmera. Use "Escrever código".';
+    return;
+  }
+  const detector = new BarcodeDetector({ formats: ['qr_code'] });
+  timerCam = setInterval(async function () {
+    try {
+      const achados = await detector.detect(video);
+      if (achados.length) {
+        const codigo = String(achados[0].rawValue).trim();
+        pararCamera();
+        processarPagamento(codigo);
+      }
+    } catch (e) {}
+  }, 400);
+}
+
+function pararCamera() {
+  if (timerCam) { clearInterval(timerCam); timerCam = null; }
+  if (streamCam) {
+    streamCam.getTracks().forEach(function (t) { t.stop(); });
+    streamCam = null;
+  }
+}
+
+function compartilharCodigo() {
+  const codigo = document.getElementById('cartaoMeus').value;
+  if (codigo) compartilhar(codigo);
+}
+
+function pagarEscrito() {
+  processarPagamento(document.getElementById('cartaoCodigo').value.trim());
+}
+
+function processarPagamento(codigo) {
+  if (lendoCartao || cartaoProduto === null) { return; }
+  const leitura = document.getElementById('cartaoLeitura');
+  const entrega = document.getElementById('cartaoEntrega').value.trim() || 'amanhã';
+  const forma = document.getElementById('cartaoForma').value;
+  const p = db.produtos.find(function (x) { return x.id === cartaoProduto; });
+  if (!p || p.estoque <= 0) { leitura.textContent = 'Esgotado ❌'; return; }
+  lendoCartao = true;
+  leitura.textContent = 'Lendo o cartão...';
+  function fim(texto) { leitura.textContent = texto; lendoCartao = false; }
+  setTimeout(function () {
+    const achado = acharCartao(codigo);
+    if (!codigo || !achado) { fim('Cartão não reconhecido ❌'); return; }
+    const nome = achado.nome;
+    const nomeCartao = tipoDe(achado.cartao.tipo).nome;
+    const cd = db.contas[nome];
+    if (p.estoque <= 0) { fim('Esgotado ❌'); return; }
+    if (cd.saldo < p.preco) {
+      fim(nomeCartao + ' de @' + nome + ': saldo insuficiente ❌ (tem ' + fmt(cd.saldo) + ')');
+      return;
+    }
+    cd.saldo -= p.preco;
+    p.estoque -= 1;
+    db.vendas.push({ usuario: nome, produto: p.nome, preco: p.preco, quando: agora(), entrega: entrega, entregue: false, cartao: true, tipoCartao: nomeCartao, forma: forma });
+    const adm = Object.values(db.contas).find(function (x) { return x.admin; });
+    if (adm && adm !== cd) adm.saldo += p.preco;
+    salvar();
+    cartaoProduto = null;
+    fim('Pago ✅ ' + nomeCartao + ' (' + forma + ') de @' + nome + ' - saldo agora ' + fmt(cd.saldo));
+    desenhar();
+    setTimeout(fecharCartao, 2500);
+  }, 1200);
+}
+
 function verSenha() {
   const el = document.getElementById('cfgVerSenha');
   if (el.textContent) { el.textContent = ''; } else { el.textContent = 'Sua senha: ' + conta().senha; }
@@ -370,6 +661,7 @@ function mudarNome() {
 
 function sair() {
   atual = null;
+  codigosVisiveis = {};
   try { localStorage.removeItem('pituco_logado'); } catch (e) {}
   document.getElementById('app').style.display = 'none';
   document.getElementById('login').style.display = 'block';
@@ -384,6 +676,7 @@ function sair() {
 function mostrar(id) {
   document.querySelectorAll('.tela').forEach(function (t) { t.classList.remove('ativa'); });
   document.getElementById(id).classList.add('ativa');
+  if (id !== 'banco') document.getElementById('bancoMsg').textContent = '';
   desenhar();
 }
 
@@ -397,6 +690,8 @@ function desenhar() {
   document.querySelectorAll('.soAmigo').forEach(function (e) { e.style.display = adm ? 'none' : 'block'; });
 
   document.getElementById('saldoTexto').textContent = fmt(c.saldo) + ' Pitucos';
+  desenharBanco();
+  desenharCartoes();
 
   const sel = document.getElementById('salAmigo');
   sel.innerHTML = '';
@@ -417,6 +712,9 @@ function desenhar() {
     htmlProdutos += '<div class="caixa"><b>' + esc(p.nome) + '</b><br>Preço: ' + fmt(p.preco) + ' Pitucos<br>';
     if (p.estoque > 0) {
       htmlProdutos += 'Em estoque: ' + p.estoque + '<br><button class="botao" onclick="comprar(' + p.id + ')">Comprar</button>';
+      if (c.cartoes.length) {
+        htmlProdutos += ' <button class="botao2" onclick="abrirCartao(' + p.id + ')">Pagar com cartão</button>';
+      }
     } else {
       htmlProdutos += '<i>Esgotado</i>';
     }
@@ -434,6 +732,7 @@ function desenhar() {
   for (let i = db.vendas.length - 1; i >= 0; i--) {
     const v = db.vendas[i];
     htmlVendas += '<div style="border-bottom:1px solid #ddd;padding:6px 0">@' + esc(v.usuario) + ' comprou <b>' + esc(v.produto) + '</b> por ' + fmt(v.preco) +
+      (v.cartao ? ' <small>(' + esc(v.tipoCartao || 'cartão') + ', ' + esc(v.forma || 'débito') + ')</small>' : '') +
       '<br>Quer receber: <b>' + esc(v.entrega || 'amanhã') + '</b><br>' +
       (v.entregue ? '<i>Entregue</i> ' : '<i>Falta entregar</i> ') +
       '<button class="botao" style="padding:4px 10px;font-size:13px" onclick="marcarEntregue(' + i + ')">' + (v.entregue ? 'Desfazer' : 'Marcar entregue') + '</button></div>';
@@ -489,14 +788,17 @@ function comprar(id) {
   const p = db.produtos.find(function (x) { return x.id === id; });
   if (!p || p.estoque <= 0) { alert('Esgotado!'); return; }
   if (c.saldo < p.preco) { alert('Saldo insuficiente.'); return; }
+  const quandoReceber = prompt('Quando você quer receber? (ex.: amanhã na escola)');
+  if (quandoReceber === null) { return; }
+  const entregaTexto = quandoReceber.trim() || 'amanhã';
   c.saldo -= p.preco;
   p.estoque -= 1;
-  db.vendas.push({ usuario: atual, produto: p.nome, preco: p.preco, quando: agora(), entrega: document.getElementById('diaEntrega').value.trim() || 'amanhã', entregue: false });
+  db.vendas.push({ usuario: atual, produto: p.nome, preco: p.preco, quando: agora(), entrega: entregaTexto, entregue: false });
   const dono = Object.values(db.contas).find(function (x) { return x.admin; });
   if (dono && dono !== c) dono.saldo += p.preco;
   salvar();
   desenhar();
-  alert('Compra feita! O Miguel vai entregar: ' + (document.getElementById('diaEntrega').value.trim() || 'amanhã') + '.');
+  alert('Compra feita! O Miguel vai entregar: ' + entregaTexto + '.');
 }
 
 function marcarEntregue(i) {
@@ -820,63 +1122,4 @@ try {
 } catch (e) {}
 </script>
 </body>
-  </html>
-<button onclick="mostrar('banco')">🏦 Banco Pitucu</button>
-<button onclick="mostrar('cartao')">💳 Cartão</button>
-<div id="banco" class="tela">
-  <h1>🏦 Banco Pitucu</h1>
-
-  <div class="caixa">
-    <h3>Meu saldo</h3>
-    <h2 id="bancoSaldo">0 Pitucos</h2>
-  </div>
-
-  <div class="caixa">
-    <h3>Pix fictício</h3>
-    <p>Envie Pitucos para outra conta do site.</p>
-    <input id="pixDestino" placeholder="Nome da conta">
-    <input id="pixValor" type="number" min="1" placeholder="Valor em Pitucos">
-    <button class="botao" onclick="enviarPix()">Enviar Pix</button>
-    <p id="pixMsg"></p>
-  </div>
-
-  <div class="caixa">
-    <h3>Movimentações</h3>
-    <div id="bancoHistorico"></div>
-  </div>
-</div>
-
-<div id="cartao" class="tela">
-  <h1>💳 Meu Cartão Pitucu</h1>
-
-  <div class="caixa">
-    <h3 id="cartaoNome">Cartão Normal</h3>
-    <p id="cartaoLimite"></p>
-    <p id="cartaoEstado"></p>
-    <label>Escolha seu cartão:</label><br>
-    <select id="tipoCartao" onchange="trocarCartao()">
-      <option value="Normal">Normal</option>
-      <option value="Gold">Gold</option>
-      <option value="Black">Black</option>
-    </select>
-  </div>
-
-  <div class="caixa">
-    <h3>Compra fictícia</h3>
-    <input id="compraNome" placeholder="Nome da compra">
-    <input id="compraValor" type="number" min="1" placeholder="Valor em Pitucos">
-    <select id="compraModo">
-      <option value="debito">Débito</option>
-      <option value="credito">Crédito</option>
-    </select>
-    <button class="botao" onclick="fazerCompraCartao()">Comprar</button>
-    <p id="compraMsg"></p>
-  </div>
-
-  <div class="caixa">
-    <h3>Minha fatura</h3>
-    <p id="faturaValor">0 Pitucos</p>
-    <p id="faturaVencimento"></p>
-    <button class="botao2" onclick="pagarFatura()">Pagar fatura</button>
-    <p id="faturaMsg"></p>
-  </div>
+</html>
