@@ -821,3 +821,62 @@ try {
 </script>
 </body>
   </html>
+<button onclick="mostrar('banco')">🏦 Banco Pitucu</button>
+<button onclick="mostrar('cartao')">💳 Cartão</button>
+<div id="banco" class="tela">
+  <h1>🏦 Banco Pitucu</h1>
+
+  <div class="caixa">
+    <h3>Meu saldo</h3>
+    <h2 id="bancoSaldo">0 Pitucos</h2>
+  </div>
+
+  <div class="caixa">
+    <h3>Pix fictício</h3>
+    <p>Envie Pitucos para outra conta do site.</p>
+    <input id="pixDestino" placeholder="Nome da conta">
+    <input id="pixValor" type="number" min="1" placeholder="Valor em Pitucos">
+    <button class="botao" onclick="enviarPix()">Enviar Pix</button>
+    <p id="pixMsg"></p>
+  </div>
+
+  <div class="caixa">
+    <h3>Movimentações</h3>
+    <div id="bancoHistorico"></div>
+  </div>
+</div>
+
+<div id="cartao" class="tela">
+  <h1>💳 Meu Cartão Pitucu</h1>
+
+  <div class="caixa">
+    <h3 id="cartaoNome">Cartão Normal</h3>
+    <p id="cartaoLimite"></p>
+    <p id="cartaoEstado"></p>
+    <label>Escolha seu cartão:</label><br>
+    <select id="tipoCartao" onchange="trocarCartao()">
+      <option value="Normal">Normal</option>
+      <option value="Gold">Gold</option>
+      <option value="Black">Black</option>
+    </select>
+  </div>
+
+  <div class="caixa">
+    <h3>Compra fictícia</h3>
+    <input id="compraNome" placeholder="Nome da compra">
+    <input id="compraValor" type="number" min="1" placeholder="Valor em Pitucos">
+    <select id="compraModo">
+      <option value="debito">Débito</option>
+      <option value="credito">Crédito</option>
+    </select>
+    <button class="botao" onclick="fazerCompraCartao()">Comprar</button>
+    <p id="compraMsg"></p>
+  </div>
+
+  <div class="caixa">
+    <h3>Minha fatura</h3>
+    <p id="faturaValor">0 Pitucos</p>
+    <p id="faturaVencimento"></p>
+    <button class="botao2" onclick="pagarFatura()">Pagar fatura</button>
+    <p id="faturaMsg"></p>
+  </div>
