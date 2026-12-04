@@ -76,7 +76,9 @@
     <button onclick="mostrar('salario')">Salário</button>
     <button onclick="mostrar('dinheiro')">Dinheiro</button>
     <button onclick="mostrar('loja')">Loja</button>
-    <button onclick="mostrar('banco')">Banco e Cartão</button>
+    <button onclick="mostrar('pix')">Pix</button>
+    <button onclick="mostrar('banco')">Banco Pituco</button>
+    <button onclick="mostrar('cartao')">Cartão Pituco</button>
     <button onclick="mostrar('bitcoin')">Bitcoin</button>
     <button onclick="mostrar('jogos')">Jogos</button>
     <button onclick="mostrar('sorteio')">Sorteio</button>
@@ -159,15 +161,44 @@
       </div>
     </div>
 
-    <div id="banco" class="tela">
-      <h1>Banco e Cartão</h1>
+    <div id="pix" class="tela">
+      <h1>Pix</h1>
       <div class="caixa">
         <p>Seu saldo:</p>
-        <h2 id="bancoSaldo">0 Pitucos</h2>
-        <p>Para abrir um cartão no Banco Pituco, você precisa ter pelo menos <b id="bancoMinimo"></b> Pitucos.</p>
+        <h2 id="pixSaldo">0 Pitucos</h2>
+        <p>Mandar Pitucos para um amigo:</p>
+        <select id="pixAmigo"></select><br>
+        <input id="pixValor" type="number" placeholder="Valor em Pitucos"><br>
+        <button class="botao" onclick="enviarPix()">Enviar Pix</button>
+        <p id="pixMsg" style="font-weight:bold"></p>
       </div>
-      <div id="listaBanco"></div>
-      <p id="bancoMsg" style="font-weight:bold"></p>
+    </div>
+
+    <div id="banco" class="tela">
+      <h1>Banco Pituco</h1>
+      <div class="caixa">
+        <p>Dinheiro do Banco Pituco:</p>
+        <h2 id="bancoDinheiro">0 Pitucos</h2>
+      </div>
+      <div class="caixa">
+        <h3>Meu crédito</h3>
+        <p>Compras no crédito: <b id="bancoCompras">0</b> de <span id="bancoLimite"></span></p>
+        <p>Fatura: <b id="bancoFatura">0</b> Pitucos</p>
+        <p id="bancoPrazo"></p>
+        <p id="bancoStatus" style="font-weight:bold;color:#b00020"></p>
+        <button class="botao2" onclick="pagarFatura()">Pagar fatura</button>
+        <p id="bancoMsg" style="font-weight:bold"></p>
+      </div>
+    </div>
+
+    <div id="cartao" class="tela">
+      <h1>Cartão Pituco</h1>
+      <div class="caixa">
+        <p>Seu saldo:</p>
+        <h2 id="cartaoSaldo">0 Pitucos</h2>
+      </div>
+      <div id="listaTiposCartao"></div>
+      <p id="cartaoMsg" style="font-weight:bold"></p>
     </div>
 
     <div id="bitcoin" class="tela">
@@ -266,7 +297,9 @@
 // Os pedidos aparecem na Loja, só para o Miguel.
 const SALDO_INICIAL = 10000;
 const PREMIO_JOGO = 100;
-const BANCO_MINIMO = 10; // saldo mínimo para abrir um cartão no Banco Pituco
+const BANCO_INICIAL = 100000;   // dinheiro do Banco Pituco
+const LIMITE_CREDITO = 3;        // compras no crédito antes da fatura
+const PRAZO_FATURA = 5 * 24 * 60 * 60 * 1000; // 5 dias para pagar
 const TIPOS_CARTAO = [
   { id: 'normal', nome: 'Cartão Normal', preco: 25 },
   { id: 'gold',   nome: 'Cartão Gold',   preco: 30000 },
@@ -307,7 +340,7 @@ function esc(t) {
 }
 
 function novaConta(senha, admin) {
-  return { senha: senha, admin: !!admin, saldo: SALDO_INICIAL, btcNivel: 0, btcAcum: 0, btcUltimo: agora(), jogou: {}, cartoes: [] };
+  return { senha: senha, admin: !!admin, saldo: SALDO_INICIAL, btcNivel: 0, btcAcum: 0, btcUltimo: agora(), jogou: {}, cartoes: [], creditos: 0, fatura: 0, vencimento: null };
 }
 
 function salvar() {
@@ -329,8 +362,12 @@ function carregar() {
   }
   if (!db.sorteios) db.sorteios = [];
   if (!db.vendas) db.vendas = [];
+  if (!db.banco) db.banco = { saldo: BANCO_INICIAL };
   Object.keys(db.contas).forEach(function (n) {
     if (!db.contas[n].cartoes) { db.contas[n].cartoes = []; }
+    if (typeof db.contas[n].creditos !== 'number') db.contas[n].creditos = 0;
+    if (typeof db.contas[n].fatura !== 'number') db.contas[n].fatura = 0;
+    if (!db.contas[n].vencimento) db.contas[n].vencimento = null;
     delete db.contas[n].cartao; // cartão antigo automático: agora só existe depois de comprar
   });
   salvar();
@@ -421,10 +458,13 @@ function acharCartao(codigo) {
   return null;
 }
 
-function desenharBanco() {
+function bloqueado(c) {
+  return c.fatura > 0 && !!c.vencimento && agora() > c.vencimento;
+}
+
+function desenharCartaoLoja() {
   const c = conta();
-  document.getElementById('bancoSaldo').textContent = fmt(c.saldo) + ' Pitucos';
-  document.getElementById('bancoMinimo').textContent = fmt(BANCO_MINIMO);
+  document.getElementById('cartaoSaldo').textContent = fmt(c.saldo) + ' Pitucos';
   let html = '';
   TIPOS_CARTAO.forEach(function (t) {
     const qtd = c.cartoes.filter(function (k) { return k.tipo === t.id; }).length;
@@ -434,14 +474,14 @@ function desenharBanco() {
       (qtd > 0 ? '<p>Você já tem ' + qtd + '</p>' : '') +
       '<button class="botao2" style="margin-top:8px" onclick="comprarCartao(\'' + t.id + '\')">Comprar</button></div>';
   });
-  document.getElementById('listaBanco').innerHTML = html;
+  document.getElementById('listaTiposCartao').innerHTML = html;
 }
 
 function comprarCartao(tipoId) {
   const c = conta();
   const t = tipoDe(tipoId);
-  const msg = document.getElementById('bancoMsg');
-  if (c.saldo < BANCO_MINIMO) { msg.textContent = 'Você precisa ter pelo menos ' + fmt(BANCO_MINIMO) + ' Pitucos para abrir um cartão.'; return; }
+  const msg = document.getElementById('cartaoMsg');
+  if (bloqueado(c)) { msg.textContent = '🔒 Você está bloqueado. Pague a fatura no Banco Pituco.'; return; }
   if (c.saldo < t.preco) { msg.textContent = 'Saldo insuficiente para o ' + t.nome + '.'; return; }
   if (!confirm('Comprar o ' + t.nome + ' por ' + fmt(t.preco) + ' Pitucos?')) return;
   c.saldo -= t.preco;
@@ -451,7 +491,41 @@ function comprarCartao(tipoId) {
   c.cartoes.push({ tipo: t.id, codigo: codigo, criado: agora() });
   salvar();
   desenhar();
-  document.getElementById('bancoMsg').textContent = t.nome + ' comprado! O código dele está em Configurações ⚙.';
+  document.getElementById('cartaoMsg').textContent = t.nome + ' comprado! O código dele está em Configurações ⚙.';
+}
+
+function desenharBancoPituco() {
+  const c = conta();
+  document.getElementById('bancoDinheiro').textContent = fmt(db.banco.saldo) + ' Pitucos';
+  document.getElementById('bancoCompras').textContent = c.creditos;
+  document.getElementById('bancoLimite').textContent = LIMITE_CREDITO;
+  document.getElementById('bancoFatura').textContent = fmt(c.fatura);
+  const prazo = document.getElementById('bancoPrazo');
+  if (c.fatura > 0 && c.vencimento) {
+    prazo.textContent = 'Pague até ' + new Date(c.vencimento).toLocaleString('pt-BR') + '.';
+  } else if (c.fatura > 0) {
+    prazo.textContent = 'Quando você usar as ' + LIMITE_CREDITO + ' compras, tem 5 dias para pagar a fatura.';
+  } else {
+    prazo.textContent = 'Você não tem fatura.';
+  }
+  document.getElementById('bancoStatus').textContent = bloqueado(c)
+    ? '🔒 Seus cartões e o Pix estão bloqueados. Pague a fatura para desbloquear.' : '';
+}
+
+function pagarFatura() {
+  const c = conta();
+  const msg = document.getElementById('bancoMsg');
+  if (!(c.fatura > 0)) { msg.textContent = 'Você não tem fatura para pagar.'; return; }
+  if (c.saldo < c.fatura) { msg.textContent = 'Saldo insuficiente. A fatura é ' + fmt(c.fatura) + ' Pitucos.'; return; }
+  const valor = c.fatura;
+  c.saldo -= valor;
+  db.banco.saldo += valor;
+  c.fatura = 0;
+  c.creditos = 0;
+  c.vencimento = null;
+  salvar();
+  desenhar();
+  document.getElementById('bancoMsg').textContent = 'Fatura de ' + fmt(valor) + ' Pitucos paga! Tudo desbloqueado.';
 }
 
 function desenharCartoes() {
@@ -507,7 +581,7 @@ let timerCam = null;
 function abrirCartao(id) {
   const p = db.produtos.find(function (x) { return x.id === id; });
   if (!p || p.estoque <= 0) { alert('Esgotado!'); return; }
-  if (!conta().cartoes.length) { alert('Compre um cartão no Banco e Cartão primeiro.'); return; }
+  if (!conta().cartoes.length) { alert('Compre um cartão em Cartão Pituco primeiro.'); return; }
   cartaoProduto = id;
   lendoCartao = false;
   document.getElementById('cartaoInfo').textContent = p.nome + ' - ' + fmt(p.preco) + ' Pitucos';
@@ -603,18 +677,30 @@ function processarPagamento(codigo) {
     const nomeCartao = tipoDe(achado.cartao.tipo).nome;
     const cd = db.contas[nome];
     if (p.estoque <= 0) { fim('Esgotado ❌'); return; }
-    if (cd.saldo < p.preco) {
-      fim(nomeCartao + ' de @' + nome + ': saldo insuficiente ❌ (tem ' + fmt(cd.saldo) + ')');
-      return;
+    if (bloqueado(cd)) { fim(nomeCartao + ' de @' + nome + ' está bloqueado 🔒 Pague a fatura no Banco Pituco.'); return; }
+    if (forma === 'crédito') {
+      if (cd.creditos >= LIMITE_CREDITO) { fim('Limite de ' + LIMITE_CREDITO + ' compras no crédito ❌ Pague a fatura no Banco Pituco.'); return; }
+      if (db.banco.saldo < p.preco) { fim('O Banco Pituco não tem dinheiro para essa compra ❌'); return; }
+      db.banco.saldo -= p.preco;
+      cd.fatura += p.preco;
+      cd.creditos += 1;
+      if (cd.creditos >= LIMITE_CREDITO) cd.vencimento = agora() + PRAZO_FATURA;
+    } else {
+      if (cd.saldo < p.preco) {
+        fim(nomeCartao + ' de @' + nome + ': saldo insuficiente ❌ (tem ' + fmt(cd.saldo) + ')');
+        return;
+      }
+      cd.saldo -= p.preco;
     }
-    cd.saldo -= p.preco;
     p.estoque -= 1;
     db.vendas.push({ usuario: nome, produto: p.nome, preco: p.preco, quando: agora(), entrega: entrega, entregue: false, cartao: true, tipoCartao: nomeCartao, forma: forma });
     const adm = Object.values(db.contas).find(function (x) { return x.admin; });
     if (adm && adm !== cd) adm.saldo += p.preco;
     salvar();
     cartaoProduto = null;
-    fim('Pago ✅ ' + nomeCartao + ' (' + forma + ') de @' + nome + ' - saldo agora ' + fmt(cd.saldo));
+    fim('Pago ✅ ' + nomeCartao + ' (' + forma + ') de @' + nome +
+      (forma === 'crédito' ? ' - fatura agora ' + fmt(cd.fatura) : ' - saldo agora ' + fmt(cd.saldo)) +
+      (forma === 'crédito' && cd.creditos >= LIMITE_CREDITO ? ' | Limite atingido! Pague a fatura em 5 dias.' : ''));
     desenhar();
     setTimeout(fecharCartao, 2500);
   }, 1200);
@@ -676,7 +762,7 @@ function sair() {
 function mostrar(id) {
   document.querySelectorAll('.tela').forEach(function (t) { t.classList.remove('ativa'); });
   document.getElementById(id).classList.add('ativa');
-  if (id !== 'banco') document.getElementById('bancoMsg').textContent = '';
+  ['bancoMsg', 'cartaoMsg', 'pixMsg'].forEach(function (m) { document.getElementById(m).textContent = ''; });
   desenhar();
 }
 
@@ -690,7 +776,9 @@ function desenhar() {
   document.querySelectorAll('.soAmigo').forEach(function (e) { e.style.display = adm ? 'none' : 'block'; });
 
   document.getElementById('saldoTexto').textContent = fmt(c.saldo) + ' Pitucos';
-  desenharBanco();
+  desenharCartaoLoja();
+  desenharBancoPituco();
+  desenharPix();
   desenharCartoes();
 
   const sel = document.getElementById('salAmigo');
@@ -711,7 +799,7 @@ function desenhar() {
   db.produtos.forEach(function (p) {
     htmlProdutos += '<div class="caixa"><b>' + esc(p.nome) + '</b><br>Preço: ' + fmt(p.preco) + ' Pitucos<br>';
     if (p.estoque > 0) {
-      htmlProdutos += 'Em estoque: ' + p.estoque + '<br><button class="botao" onclick="comprar(' + p.id + ')">Comprar</button>';
+      htmlProdutos += 'Em estoque: ' + p.estoque + '<br><button class="botao" onclick="comprar(' + p.id + ')">Pagar com Pix</button>';
       if (c.cartoes.length) {
         htmlProdutos += ' <button class="botao2" onclick="abrirCartao(' + p.id + ')">Pagar com cartão</button>';
       }
@@ -787,6 +875,7 @@ function comprar(id) {
   const c = conta();
   const p = db.produtos.find(function (x) { return x.id === id; });
   if (!p || p.estoque <= 0) { alert('Esgotado!'); return; }
+  if (bloqueado(c)) { alert('Você está bloqueado. Pague a fatura no Banco Pituco.'); return; }
   if (c.saldo < p.preco) { alert('Saldo insuficiente.'); return; }
   const quandoReceber = prompt('Quando você quer receber? (ex.: amanhã na escola)');
   if (quandoReceber === null) { return; }
@@ -799,6 +888,38 @@ function comprar(id) {
   salvar();
   desenhar();
   alert('Compra feita! O Miguel vai entregar: ' + entregaTexto + '.');
+}
+
+function desenharPix() {
+  const c = conta();
+  document.getElementById('pixSaldo').textContent = fmt(c.saldo) + ' Pitucos';
+  const sel = document.getElementById('pixAmigo');
+  const escolhido = sel.value;
+  sel.innerHTML = '';
+  Object.keys(db.contas).forEach(function (nome) {
+    if (nome === atual) return;
+    const o = document.createElement('option');
+    o.value = nome;
+    o.textContent = nome;
+    sel.appendChild(o);
+  });
+  if (escolhido) sel.value = escolhido;
+}
+
+function enviarPix() {
+  const c = conta();
+  const msg = document.getElementById('pixMsg');
+  const nome = document.getElementById('pixAmigo').value;
+  const valor = Math.floor(Number(document.getElementById('pixValor').value));
+  if (bloqueado(c)) { msg.textContent = '🔒 Seu Pix está bloqueado. Pague a fatura no Banco Pituco.'; return; }
+  if (!nome || !db.contas[nome] || !(valor > 0)) { msg.textContent = 'Escolha um amigo e um valor.'; return; }
+  if (c.saldo < valor) { msg.textContent = 'Saldo insuficiente.'; return; }
+  c.saldo -= valor;
+  db.contas[nome].saldo += valor;
+  salvar();
+  document.getElementById('pixValor').value = '';
+  desenhar();
+  document.getElementById('pixMsg').textContent = 'Pix de ' + fmt(valor) + ' Pitucos enviado para ' + nome + '!';
 }
 
 function marcarEntregue(i) {
